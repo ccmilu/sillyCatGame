@@ -21,11 +21,11 @@ const { playZhenbang } = useAudio()
 const speechText = ref('')
 const showSpeech = ref(false)
 const catEmoji = ref('🐱')
+const bloggerEmoji = ref('👩')  // 博主表情
 const catThought = ref('')
 const catPawPosition = ref<number | null>(null)
 const showResult = ref(false)
 const resultCorrect = ref(false)
-const bloggerEmoji = ref('👩') // 博主表情
 
 // 槽位位置映射 - 用于动画
 const slotPositions = ref<number[]>([])
@@ -88,11 +88,11 @@ function initRound() {
   })
 
   catEmoji.value = '🐱'
+  bloggerEmoji.value = '👩'  // 重置博主表情
   catThought.value = ''
   catPawPosition.value = null
   showSpeech.value = false
   showResult.value = false
-  bloggerEmoji.value = '👩' // 重置博主表情
 
   // 2秒后进入选择目标阶段
   setTimeout(() => {
@@ -261,14 +261,14 @@ async function startCatSelection() {
   if (decision.isCorrect) {
     catEmoji.value = '😺'
     catThought.value = '喵~'
-    bloggerEmoji.value = '😊' // 博主开心
+    bloggerEmoji.value = '😄'  // 博主兴奋
     speechText.value = '真棒!'
     showSpeech.value = true
     playZhenbang()
   } else {
     catEmoji.value = '😿'
     catThought.value = '喵...?'
-    bloggerEmoji.value = '😅' // 博主尴尬
+    bloggerEmoji.value = '😞'  // 博主失望
   }
 
   // 2秒后下一回合
@@ -298,14 +298,17 @@ function handleCatStateChange(state: CatState, position: number | null) {
     case 'thinking':
       catEmoji.value = '🤔'
       catThought.value = '嗯...'
+      bloggerEmoji.value = '😟'  // 博主担心
       break
     case 'hesitating':
       catEmoji.value = '😼'
       catThought.value = '这个...?'
+      bloggerEmoji.value = '😰'  // 博主更紧张
       break
     case 'reaching':
       catEmoji.value = '😸'
       catThought.value = '就是这个!'
+      bloggerEmoji.value = '🙂'  // 博主期待
       break
   }
 }
