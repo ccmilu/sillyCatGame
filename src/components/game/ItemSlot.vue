@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { inject } from 'vue'
 import type { Item } from '@/types/game'
 
 interface Props {
@@ -16,9 +17,34 @@ const emit = defineEmits<{
   select: [position: number]
 }>()
 
+// 获取察言观色功能
+const expressionHint = inject<{
+  handleMouseEnter: (position: number) => void
+  handleMouseLeave: () => void
+  handleTouch: (position: number) => void
+}>('expressionHint')
+
 function handleClick() {
   if (props.selectable && !props.revealed) {
     emit('select', props.position)
+  }
+}
+
+function handleMouseEnter() {
+  if (props.selectable && !props.revealed && expressionHint) {
+    expressionHint.handleMouseEnter(props.position)
+  }
+}
+
+function handleMouseLeave() {
+  if (expressionHint) {
+    expressionHint.handleMouseLeave()
+  }
+}
+
+function handleTouchStart() {
+  if (props.selectable && !props.revealed && expressionHint) {
+    expressionHint.handleTouch(props.position)
   }
 }
 </script>
@@ -35,6 +61,9 @@ function handleClick() {
       'is-wrong': revealed && selected && !isTarget
     }"
     @click="handleClick"
+    @mouseenter="handleMouseEnter"
+    @mouseleave="handleMouseLeave"
+    @touchstart.passive="handleTouchStart"
   >
     <div class="item-content">
       <span class="item-emoji">{{ item.emoji }}</span>
@@ -61,7 +90,7 @@ function handleClick() {
   justify-content: center;
   position: relative;
   cursor: default;
-  transition: transform 0.3s, box-shadow 0.3s;
+  transition: transform 0.3s, box-shadow 0.3s, border-color 0.3s;
 }
 
 .item-slot.is-selectable {
@@ -82,6 +111,13 @@ function handleClick() {
 .item-slot.is-target.is-revealed {
   border-color: var(--success);
   box-shadow: 0 0 0 4px var(--success);
+  animation: correct-pulse 0.5s ease-out;
+}
+
+@keyframes correct-pulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+  100% { transform: scale(1); }
 }
 
 .item-slot.is-wrong {
