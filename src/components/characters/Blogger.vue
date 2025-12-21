@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import PixelSprite from '../common/PixelSprite.vue'
 
 interface Props {
   emoji: string
@@ -26,7 +27,7 @@ const animationClass = computed(() => {
     <div class="blogger-body">
       <!-- 头部/表情 -->
       <div class="blogger-head" :class="animationClass">
-        <span class="blogger-face">{{ emoji }}</span>
+        <PixelSprite :emoji="emoji" :size="64" alt="博主表情" />
       </div>
 
       <!-- 身体 -->
@@ -51,7 +52,6 @@ const animationClass = computed(() => {
 }
 
 .blogger-head {
-  font-size: 64px;
   transition: transform 0.2s;
   position: relative;
 }

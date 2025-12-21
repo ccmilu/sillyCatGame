@@ -309,7 +309,7 @@ watch(() => gameStore.state, (state) => {
       <!-- 小猫区域 -->
       <div class="cat-area">
         <div class="cat-sprite" :class="{ 'is-thinking': gameStore.state === 'selecting' }">
-          <PixelSprite src="/sprites/cat.png" emoji="🐱" :size="64" alt="小猫" />
+          <PixelSprite emoji="🐱" :size="64" alt="小猫" />
         </div>
         <div v-if="gameStore.state === 'selecting'" class="cat-thought">
           🤔 要碰哪个呢...

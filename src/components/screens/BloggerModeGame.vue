@@ -334,7 +334,7 @@ function getClickCount(displayPos: number): number {
       <!-- 博主区域（玩家） -->
       <div class="blogger-area">
         <div class="blogger-sprite">
-          <PixelSprite src="/sprites/blogger.png" emoji="👩" :size="64" alt="博主" />
+          <PixelSprite emoji="👩" :size="64" alt="博主" />
         </div>
         <SpeechBubble v-if="showSpeech" :text="speechText" />
         <div v-if="gameStore.state === 'selecting-target'" class="hint-text">
@@ -424,7 +424,7 @@ function getClickCount(displayPos: number): number {
       <!-- 小猫区域 -->
       <div class="cat-area">
         <div class="cat-sprite" :class="{ 'is-thinking': catBehavior.isAnimating.value, 'is-looking-up': catLookingUp }">
-          <PixelSprite src="/sprites/cat.png" :emoji="catEmoji" :size="64" alt="小猫" />
+          <PixelSprite :emoji="catEmoji" :size="64" alt="小猫" />
         </div>
         <div v-if="catThought" class="cat-thought">
           {{ catThought }}
