@@ -3,6 +3,7 @@ import MainMenu from './components/screens/MainMenu.vue'
 import ModeSelect from './components/screens/ModeSelect.vue'
 import GameContainer from './components/screens/GameContainer.vue'
 import ResultScreen from './components/screens/ResultScreen.vue'
+import FeedbackScreen from './components/screens/FeedbackScreen.vue'
 import { useGameStore } from './stores/gameStore'
 
 const gameStore = useGameStore()
@@ -14,6 +15,7 @@ const gameStore = useGameStore()
     <ModeSelect v-else-if="gameStore.screen === 'mode-select'" />
     <GameContainer v-else-if="gameStore.screen === 'game'" />
     <ResultScreen v-else-if="gameStore.screen === 'result'" />
+    <FeedbackScreen v-else-if="gameStore.screen === 'feedback'" />
   </div>
 </template>
 

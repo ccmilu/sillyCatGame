@@ -8,6 +8,10 @@ const gameStore = useGameStore()
 function handleStart() {
   gameStore.setScreen('mode-select')
 }
+
+function handleFeedback() {
+  gameStore.goToFeedback()
+}
 </script>
 
 <template>
@@ -15,7 +19,7 @@ function handleStart() {
     <div class="title-area">
       <h1 class="game-title">
         <span class="title-cat">🐱</span>
-        <span class="title-text">小猫抓物品</span>
+        <span class="title-text">大笨猫蒙蒙猜</span>
       </h1>
       <p class="subtitle">Cat Grab Game</p>
     </div>
@@ -37,7 +41,10 @@ function handleStart() {
     </PixelPanel>
 
     <div class="footer">
-      <p>v1.0.0 | 像素风格小游戏</p>
+      <PixelButton size="sm" variant="secondary" @click="handleFeedback">
+        意见反馈
+      </PixelButton>
+      <p class="version">v1.0.0 | 像素风格小游戏</p>
     </div>
   </div>
 </template>
@@ -140,6 +147,13 @@ function handleStart() {
 }
 
 .footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.version {
   font-size: 12px;
   color: var(--text-secondary);
   opacity: 0.6;

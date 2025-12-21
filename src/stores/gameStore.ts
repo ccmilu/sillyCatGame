@@ -5,6 +5,7 @@ import type { GameMode, GameScreen, GameState, Item } from '@/types/game'
 export const useGameStore = defineStore('game', () => {
   // 界面状态
   const screen = ref<GameScreen>('menu')
+  const previousScreen = ref<GameScreen>('menu') // 用于从反馈页返回
 
   // 游戏模式
   const mode = ref<GameMode>('cat')
@@ -136,9 +137,21 @@ export const useGameStore = defineStore('game', () => {
     targetItemId.value = null
   }
 
+  // 前往反馈页面
+  function goToFeedback() {
+    previousScreen.value = screen.value
+    screen.value = 'feedback'
+  }
+
+  // 从反馈页返回
+  function returnFromFeedback() {
+    screen.value = previousScreen.value
+  }
+
   return {
     // 状态
     screen,
+    previousScreen,
     mode,
     state,
     currentRound,
@@ -166,6 +179,8 @@ export const useGameStore = defineStore('game', () => {
     setState,
     nextRound,
     endGame,
-    goToMenu
+    goToMenu,
+    goToFeedback,
+    returnFromFeedback
   }
 })

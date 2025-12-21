@@ -15,6 +15,10 @@ function playAgain() {
 function goToMenu() {
   gameStore.goToMenu()
 }
+
+function handleFeedback() {
+  gameStore.goToFeedback()
+}
 </script>
 
 <template>
@@ -65,6 +69,9 @@ function goToMenu() {
     <div class="actions">
       <PixelButton @click="playAgain">再玩一次</PixelButton>
       <PixelButton variant="secondary" @click="goToMenu">返回菜单</PixelButton>
+      <PixelButton size="sm" variant="secondary" @click="handleFeedback">
+        意见反馈
+      </PixelButton>
     </div>
   </div>
 </template>
@@ -133,7 +140,8 @@ function goToMenu() {
   display: flex;
   justify-content: space-between;
   padding: 8px 16px;
-  background: rgba(0, 0, 0, 0.2);
+  background: rgba(255, 143, 163, 0.1);
+  border-radius: 4px;
 }
 
 .stat-label {

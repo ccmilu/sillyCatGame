@@ -2,7 +2,7 @@
 export type GameMode = 'cat' | 'blogger'
 
 // 游戏界面
-export type GameScreen = 'menu' | 'mode-select' | 'game' | 'result'
+export type GameScreen = 'menu' | 'mode-select' | 'game' | 'result' | 'feedback'
 
 // 游戏状态
 export type GameState =

@@ -1,31 +1,32 @@
-/* 像素风格变量 */
+/* 像素风格变量 - 小清新浅色主题 */
 :root {
   /* 像素大小 - 响应式 */
   --pixel-size: 4px;
 
-  /* 颜色 */
-  --bg-primary: #1a1a2e;
-  --bg-secondary: #16213e;
-  --bg-card: #0f3460;
-  --text-primary: #eaeaea;
-  --text-secondary: #a0a0a0;
-  --accent: #e94560;
-  --accent-light: #ff6b6b;
-  --success: #4ecdc4;
-  --warning: #ffe66d;
-  --fish-gold: #ffd93d;
+  /* 颜色 - 小清新浅色 */
+  --bg-primary: #faf8f5;
+  --bg-secondary: #fff5f5;
+  --bg-card: #ffffff;
+  --text-primary: #4a4a4a;
+  --text-secondary: #888888;
+  --accent: #ff8fa3;
+  --accent-light: #ffb3c1;
+  --accent-dark: #e56b7a;
+  --success: #7dd3c0;
+  --warning: #ffd166;
+  --fish-gold: #ffb347;
 
   /* 博主表情颜色 */
-  --expression-happy: #4ecdc4;
-  --expression-worried: #e94560;
-  --expression-neutral: #a0a0a0;
+  --expression-happy: #7dd3c0;
+  --expression-worried: #ff8fa3;
+  --expression-neutral: #aaaaaa;
 
   /* 字体 */
   --font-pixel: 'Courier New', Courier, monospace;
 
-  /* 阴影 */
-  --shadow-pixel: 4px 4px 0 0 rgba(0, 0, 0, 0.5);
-  --shadow-pixel-sm: 2px 2px 0 0 rgba(0, 0, 0, 0.5);
+  /* 阴影 - 更柔和 */
+  --shadow-pixel: 4px 4px 0 0 rgba(0, 0, 0, 0.1);
+  --shadow-pixel-sm: 2px 2px 0 0 rgba(0, 0, 0, 0.1);
 }
 
 @media (max-width: 768px) {
@@ -85,18 +86,18 @@ html, body {
   font-size: 16px;
   padding: calc(var(--pixel-size) * 3) calc(var(--pixel-size) * 6);
   background: var(--accent);
-  color: var(--text-primary);
+  color: #ffffff;
   border: none;
   cursor: pointer;
   position: relative;
   transition: transform 0.1s;
   box-shadow:
-    calc(var(--pixel-size) * 1) 0 0 0 #b8344d,
-    0 calc(var(--pixel-size) * 1) 0 0 #b8344d,
-    calc(var(--pixel-size) * 1) calc(var(--pixel-size) * 1) 0 0 #b8344d,
-    calc(var(--pixel-size) * 2) calc(var(--pixel-size) * 1) 0 0 #8a2538,
-    calc(var(--pixel-size) * 1) calc(var(--pixel-size) * 2) 0 0 #8a2538,
-    calc(var(--pixel-size) * 2) calc(var(--pixel-size) * 2) 0 0 #8a2538;
+    calc(var(--pixel-size) * 1) 0 0 0 var(--accent-dark),
+    0 calc(var(--pixel-size) * 1) 0 0 var(--accent-dark),
+    calc(var(--pixel-size) * 1) calc(var(--pixel-size) * 1) 0 0 var(--accent-dark),
+    calc(var(--pixel-size) * 2) calc(var(--pixel-size) * 1) 0 0 #c25566,
+    calc(var(--pixel-size) * 1) calc(var(--pixel-size) * 2) 0 0 #c25566,
+    calc(var(--pixel-size) * 2) calc(var(--pixel-size) * 2) 0 0 #c25566;
 }
 
 .pixel-button:hover {
@@ -106,9 +107,9 @@ html, body {
 .pixel-button:active {
   transform: translate(calc(var(--pixel-size) * 1), calc(var(--pixel-size) * 1));
   box-shadow:
-    calc(var(--pixel-size) * 1) 0 0 0 #b8344d,
-    0 calc(var(--pixel-size) * 1) 0 0 #b8344d,
-    calc(var(--pixel-size) * 1) calc(var(--pixel-size) * 1) 0 0 #b8344d;
+    calc(var(--pixel-size) * 1) 0 0 0 var(--accent-dark),
+    0 calc(var(--pixel-size) * 1) 0 0 var(--accent-dark),
+    calc(var(--pixel-size) * 1) calc(var(--pixel-size) * 1) 0 0 var(--accent-dark);
 }
 
 .pixel-button:disabled {
@@ -121,7 +122,7 @@ html, body {
 .pixel-panel {
   background: var(--bg-card);
   padding: calc(var(--pixel-size) * 4);
-  border: calc(var(--pixel-size) * 1) solid var(--text-secondary);
+  border: calc(var(--pixel-size) * 1) solid #e0d6cc;
   box-shadow: var(--shadow-pixel);
 }
 

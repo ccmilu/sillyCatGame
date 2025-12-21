@@ -19,10 +19,10 @@ defineProps<Props>()
 .pixel-panel {
   background: var(--bg-card);
   padding: 24px;
-  border: 4px solid var(--text-secondary);
+  border: 4px solid #e0d6cc;
   position: relative;
   box-shadow:
-    8px 8px 0 0 rgba(0, 0, 0, 0.3);
+    8px 8px 0 0 rgba(0, 0, 0, 0.08);
 }
 
 .pixel-panel::before {
@@ -35,7 +35,7 @@ defineProps<Props>()
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.2) 50%,
+    rgba(255, 200, 200, 0.3) 50%,
     transparent 100%
   );
 }
@@ -48,7 +48,7 @@ defineProps<Props>()
   color: var(--accent);
   margin-bottom: 16px;
   padding-bottom: 12px;
-  border-bottom: 2px solid var(--text-secondary);
+  border-bottom: 2px solid #e0d6cc;
 }
 
 .panel-content {
