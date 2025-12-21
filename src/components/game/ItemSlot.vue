@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { inject } from 'vue'
 import type { Item } from '@/types/game'
+import PixelSprite from '../common/PixelSprite.vue'
 
 interface Props {
   item: Item
@@ -70,11 +71,11 @@ function handleTouchStart() {
     </div>
 
     <div v-if="covered && !revealed" class="cover">
-      <span class="cover-emoji">🥣</span>
+      <PixelSprite emoji="🥣" :size="48" alt="碗" />
     </div>
 
     <div v-if="selected" class="selection-indicator">
-      <span>🐾</span>
+      <PixelSprite emoji="🐾" :size="24" alt="猫爪" />
     </div>
   </div>
 </template>
@@ -147,7 +148,6 @@ function handleTouchStart() {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 48px;
   background: var(--bg-secondary);
   animation: cover-drop 0.3s ease-out;
 }
@@ -168,7 +168,6 @@ function handleTouchStart() {
   bottom: -20px;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 20px;
   animation: paw-bounce 0.5s ease-out;
 }
 
@@ -194,10 +193,6 @@ function handleTouchStart() {
 
   .item-content {
     font-size: 32px;
-  }
-
-  .cover {
-    font-size: 40px;
   }
 }
 </style>

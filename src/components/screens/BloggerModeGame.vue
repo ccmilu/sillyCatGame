@@ -384,7 +384,7 @@ function getClickCount(displayPos: number): number {
             <div v-if="clickAnimations[currentDisplayPos]?.bounce" class="ripple" />
 
             <div v-if="catPawPosition === currentDisplayPos" class="selection-indicator">
-              <span>🐾</span>
+              <PixelSprite emoji="🐾" :size="24" alt="猫爪" />
             </div>
           </div>
         </div>

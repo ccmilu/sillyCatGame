@@ -272,10 +272,10 @@ watch(() => gameStore.state, (state) => {
               <span class="item-emoji">{{ item.emoji }}</span>
             </div>
             <div v-if="isCovered && !isRevealing" class="cover">
-              <span class="cover-emoji">🥣</span>
+              <PixelSprite emoji="🥣" :size="48" alt="碗" />
             </div>
             <div v-if="gameStore.selectedPosition === currentDisplayPos" class="selection-indicator">
-              <span>🐾</span>
+              <PixelSprite emoji="🐾" :size="24" alt="猫爪" />
             </div>
           </div>
         </div>
