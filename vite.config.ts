@@ -11,12 +11,10 @@ export default defineConfig({
   },
   build: {
     target: 'esnext',
-    minify: 'terser',
     rollupOptions: {
       output: {
         manualChunks: {
-          'vue-vendor': ['vue', 'pinia'],
-          'animation': ['gsap']
+          'vue-vendor': ['vue', 'pinia']
         }
       }
     }

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { ref } from 'vue'
 import MainMenu from './components/screens/MainMenu.vue'
 import ModeSelect from './components/screens/ModeSelect.vue'
 import GameContainer from './components/screens/GameContainer.vue'
