@@ -25,10 +25,15 @@ const displayItems = computed(() => {
   const items = gameStore.items
   const positions = gameStore.shuffledPositions
 
+  // 确保数据有效
+  if (items.length === 0 || positions.length === 0) {
+    return []
+  }
+
   return positions.map((originalIndex, displayPosition) => ({
     item: items[originalIndex],
     displayPosition
-  }))
+  })).filter(item => item.item !== undefined)
 })
 
 const isCovered = computed(() => {

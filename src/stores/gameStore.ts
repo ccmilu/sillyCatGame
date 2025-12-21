@@ -68,17 +68,20 @@ export const useGameStore = defineStore('game', () => {
   // 开始新游戏
   function startGame() {
     currentRound.value = 1
-    state.value = 'showing-items'
+    state.value = 'idle'
     screen.value = 'game'
-    initRound()
+    // 不在这里调用 initRound，让组件负责初始化
+    items.value = []
+    shuffledPositions.value = []
   }
 
   // 初始化回合
   function initRound() {
     selectedPosition.value = null
     coveredPositions.value = []
-    // 初始化打乱位置为原始顺序
-    shuffledPositions.value = Array.from({ length: itemCount.value }, (_, i) => i)
+    // 使用实际的物品数量初始化位置
+    const count = items.value.length > 0 ? items.value.length : itemCount.value
+    shuffledPositions.value = Array.from({ length: count }, (_, i) => i)
   }
 
   // 设置物品列表
