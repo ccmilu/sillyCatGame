@@ -142,6 +142,7 @@ function handleCancel() {
 .title {
   font-size: 32px;
   font-family: var(--font-pixel);
+  font-weight: 700;
   color: var(--text-primary);
   text-shadow: 2px 2px 0 #ffd6dd;
   letter-spacing: 4px;
@@ -173,6 +174,7 @@ function handleCancel() {
 .form-label {
   font-family: var(--font-pixel);
   font-size: 14px;
+  font-weight: 700;
   color: var(--text-primary);
   display: flex;
   align-items: center;
@@ -190,6 +192,7 @@ function handleCancel() {
 .pixel-input {
   font-family: var(--font-pixel);
   font-size: 14px;
+  font-weight: 600;
   padding: 12px 16px;
   background: #fafafa;
   color: var(--text-primary);

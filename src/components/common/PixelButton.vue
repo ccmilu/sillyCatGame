@@ -26,6 +26,7 @@ withDefaults(defineProps<Props>(), {
 .pixel-button {
   font-family: var(--font-pixel);
   font-size: 16px;
+  font-weight: 700;
   padding: 12px 24px;
   background: var(--accent);
   color: #ffffff;
@@ -65,7 +66,7 @@ withDefaults(defineProps<Props>(), {
 /* Variants */
 .variant-secondary {
   background: #a8d8ea;
-  color: #4a4a4a;
+  color: #2d2d2d;
   box-shadow:
     4px 0 0 0 #7fc4d6,
     0 4px 0 0 #7fc4d6,

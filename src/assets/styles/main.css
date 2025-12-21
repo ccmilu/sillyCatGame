@@ -7,19 +7,19 @@
   --bg-primary: #faf8f5;
   --bg-secondary: #fff5f5;
   --bg-card: #ffffff;
-  --text-primary: #4a4a4a;
-  --text-secondary: #888888;
+  --text-primary: #2d2d2d;
+  --text-secondary: #666666;
   --accent: #ff8fa3;
   --accent-light: #ffb3c1;
   --accent-dark: #e56b7a;
-  --success: #7dd3c0;
-  --warning: #ffd166;
-  --fish-gold: #ffb347;
+  --success: #5cb8a8;
+  --warning: #f0a830;
+  --fish-gold: #e89b20;
 
   /* 博主表情颜色 */
-  --expression-happy: #7dd3c0;
+  --expression-happy: #5cb8a8;
   --expression-worried: #ff8fa3;
-  --expression-neutral: #aaaaaa;
+  --expression-neutral: #888888;
 
   /* 字体 */
   --font-pixel: 'Courier New', Courier, monospace;
@@ -52,6 +52,7 @@ html, body {
   font-family: var(--font-pixel);
   background: var(--bg-primary);
   color: var(--text-primary);
+  font-weight: 600;
   overflow-x: hidden;
   -webkit-font-smoothing: none;
   -moz-osx-font-smoothing: unset;
