@@ -447,6 +447,8 @@ function getClickCount(displayPos: number): number {
   width: 100%;
   min-height: 100vh;
   padding: 16px;
+  /* 底部留出更多空间，适配移动端浏览器地址栏/工具栏 */
+  padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px));
   gap: 16px;
 }
 
