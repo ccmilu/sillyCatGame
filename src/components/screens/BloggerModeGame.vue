@@ -25,6 +25,7 @@ const catThought = ref('')
 const catPawPosition = ref<number | null>(null)
 const showResult = ref(false)
 const resultCorrect = ref(false)
+const bloggerEmoji = ref('👩') // 博主表情
 
 // 槽位位置映射 - 用于动画
 const slotPositions = ref<number[]>([])
@@ -91,6 +92,7 @@ function initRound() {
   catPawPosition.value = null
   showSpeech.value = false
   showResult.value = false
+  bloggerEmoji.value = '👩' // 重置博主表情
 
   // 2秒后进入选择目标阶段
   setTimeout(() => {
@@ -259,12 +261,14 @@ async function startCatSelection() {
   if (decision.isCorrect) {
     catEmoji.value = '😺'
     catThought.value = '喵~'
+    bloggerEmoji.value = '😊' // 博主开心
     speechText.value = '真棒!'
     showSpeech.value = true
     playZhenbang()
   } else {
     catEmoji.value = '😿'
     catThought.value = '喵...?'
+    bloggerEmoji.value = '😅' // 博主尴尬
   }
 
   // 2秒后下一回合
@@ -334,7 +338,7 @@ function getClickCount(displayPos: number): number {
       <!-- 博主区域（玩家） -->
       <div class="blogger-area">
         <div class="blogger-sprite">
-          <PixelSprite emoji="👩" :size="96" alt="博主" />
+          <PixelSprite :emoji="bloggerEmoji" :size="96" alt="博主" />
         </div>
         <SpeechBubble v-if="showSpeech" :text="speechText" />
         <div v-if="gameStore.state === 'selecting-target'" class="hint-text">
