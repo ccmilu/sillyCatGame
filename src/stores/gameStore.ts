@@ -14,7 +14,7 @@ export const useGameStore = defineStore('game', () => {
 
   // 回合信息
   const currentRound = ref(1)
-  const maxRounds = ref(10)
+  const maxRounds = ref(5)
 
   // 物品相关
   const items = ref<Item[]>([])
