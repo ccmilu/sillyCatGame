@@ -1,0 +1,194 @@
+/* 像素风格变量 */
+:root {
+  /* 像素大小 - 响应式 */
+  --pixel-size: 4px;
+
+  /* 颜色 */
+  --bg-primary: #1a1a2e;
+  --bg-secondary: #16213e;
+  --bg-card: #0f3460;
+  --text-primary: #eaeaea;
+  --text-secondary: #a0a0a0;
+  --accent: #e94560;
+  --accent-light: #ff6b6b;
+  --success: #4ecdc4;
+  --warning: #ffe66d;
+  --fish-gold: #ffd93d;
+
+  /* 博主表情颜色 */
+  --expression-happy: #4ecdc4;
+  --expression-worried: #e94560;
+  --expression-neutral: #a0a0a0;
+
+  /* 字体 */
+  --font-pixel: 'Courier New', Courier, monospace;
+
+  /* 阴影 */
+  --shadow-pixel: 4px 4px 0 0 rgba(0, 0, 0, 0.5);
+  --shadow-pixel-sm: 2px 2px 0 0 rgba(0, 0, 0, 0.5);
+}
+
+@media (max-width: 768px) {
+  :root {
+    --pixel-size: 3px;
+  }
+}
+
+@media (max-width: 480px) {
+  :root {
+    --pixel-size: 2px;
+  }
+}
+
+/* 全局重置 */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  font-family: var(--font-pixel);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  overflow-x: hidden;
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: unset;
+}
+
+/* 像素艺术渲染 */
+.pixel-art {
+  image-rendering: -moz-crisp-edges;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* 像素容器 */
+.pixel-container {
+  font-family: var(--font-pixel);
+  letter-spacing: 1px;
+}
+
+/* 像素边框 */
+.pixel-border {
+  border: calc(var(--pixel-size) * 1) solid var(--text-primary);
+  box-shadow:
+    inset calc(var(--pixel-size) * -1) calc(var(--pixel-size) * -1) 0 0 rgba(255, 255, 255, 0.1),
+    inset calc(var(--pixel-size) * 1) calc(var(--pixel-size) * 1) 0 0 rgba(0, 0, 0, 0.2),
+    var(--shadow-pixel);
+}
+
+/* 像素按钮基础样式 */
+.pixel-button {
+  font-family: var(--font-pixel);
+  font-size: 16px;
+  padding: calc(var(--pixel-size) * 3) calc(var(--pixel-size) * 6);
+  background: var(--accent);
+  color: var(--text-primary);
+  border: none;
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.1s;
+  box-shadow:
+    calc(var(--pixel-size) * 1) 0 0 0 #b8344d,
+    0 calc(var(--pixel-size) * 1) 0 0 #b8344d,
+    calc(var(--pixel-size) * 1) calc(var(--pixel-size) * 1) 0 0 #b8344d,
+    calc(var(--pixel-size) * 2) calc(var(--pixel-size) * 1) 0 0 #8a2538,
+    calc(var(--pixel-size) * 1) calc(var(--pixel-size) * 2) 0 0 #8a2538,
+    calc(var(--pixel-size) * 2) calc(var(--pixel-size) * 2) 0 0 #8a2538;
+}
+
+.pixel-button:hover {
+  background: var(--accent-light);
+}
+
+.pixel-button:active {
+  transform: translate(calc(var(--pixel-size) * 1), calc(var(--pixel-size) * 1));
+  box-shadow:
+    calc(var(--pixel-size) * 1) 0 0 0 #b8344d,
+    0 calc(var(--pixel-size) * 1) 0 0 #b8344d,
+    calc(var(--pixel-size) * 1) calc(var(--pixel-size) * 1) 0 0 #b8344d;
+}
+
+.pixel-button:disabled {
+  background: var(--text-secondary);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* 像素面板 */
+.pixel-panel {
+  background: var(--bg-card);
+  padding: calc(var(--pixel-size) * 4);
+  border: calc(var(--pixel-size) * 1) solid var(--text-secondary);
+  box-shadow: var(--shadow-pixel);
+}
+
+/* 像素文字样式 */
+.pixel-text {
+  font-family: var(--font-pixel);
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+
+.pixel-title {
+  font-size: 32px;
+  text-shadow:
+    calc(var(--pixel-size) * 1) calc(var(--pixel-size) * 1) 0 var(--accent);
+}
+
+/* 动画 */
+@keyframes pixel-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+@keyframes pixel-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+@keyframes pixel-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+@keyframes fish-float {
+  0%, 100% { transform: translateY(0) rotate(-5deg); }
+  50% { transform: translateY(-10px) rotate(5deg); }
+}
+
+.animate-blink {
+  animation: pixel-blink 1s infinite;
+}
+
+.animate-bounce {
+  animation: pixel-bounce 0.5s ease-in-out;
+}
+
+.animate-shake {
+  animation: pixel-shake 0.3s ease-in-out;
+}
+
+/* 工具类 */
+.flex-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.flex-col {
+  display: flex;
+  flex-direction: column;
+}
+
+.gap-sm { gap: 8px; }
+.gap-md { gap: 16px; }
+.gap-lg { gap: 24px; }
+
+.text-center { text-align: center; }
+.text-accent { color: var(--accent); }
+.text-success { color: var(--success); }
+.text-warning { color: var(--warning); }
