@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { ref, computed } from 'vue'
 import PixelSprite from '../common/PixelSprite.vue'
 
 interface Props {
@@ -12,6 +12,13 @@ const props = withDefaults(defineProps<Props>(), {
   isHinting: false,
   intensity: 0
 })
+
+// 是否使用了精灵图（如果是则隐藏衣服emoji）
+const usingSpriteImage = ref(false)
+
+function handleSpriteLoaded(loaded: boolean) {
+  usingSpriteImage.value = loaded
+}
 
 // 根据表情强度调整样式
 const animationClass = computed(() => {
@@ -27,11 +34,11 @@ const animationClass = computed(() => {
     <div class="blogger-body">
       <!-- 头部/表情 -->
       <div class="blogger-head" :class="animationClass">
-        <PixelSprite :emoji="emoji" :size="64" alt="博主表情" />
+        <PixelSprite :emoji="emoji" :size="64" alt="博主表情" @sprite-loaded="handleSpriteLoaded" />
       </div>
 
-      <!-- 身体 -->
-      <div class="blogger-torso">
+      <!-- 身体（仅在使用emoji时显示） -->
+      <div v-if="!usingSpriteImage" class="blogger-torso">
         <span class="torso-emoji">👕</span>
       </div>
     </div>

@@ -8,6 +8,10 @@ const props = defineProps<{
   alt?: string     // 图片描述
 }>()
 
+const emit = defineEmits<{
+  (e: 'sprite-loaded', loaded: boolean): void
+}>()
+
 const imageLoaded = ref(false)
 const imageError = ref(false)
 const currentSrc = ref('')
@@ -38,12 +42,14 @@ function loadImage(src: string) {
     if (currentSrc.value === src) {
       imageLoaded.value = true
       imageError.value = false
+      emit('sprite-loaded', true)
     }
   }
   img.onerror = () => {
     if (currentSrc.value === src) {
       imageError.value = true
       imageLoaded.value = false
+      emit('sprite-loaded', false)
     }
   }
   img.src = src
@@ -57,6 +63,7 @@ watch(
       loadImage(spriteConfig.value.src)
     } else {
       imageError.value = true
+      emit('sprite-loaded', false)
     }
   },
   { immediate: true }
@@ -65,6 +72,11 @@ watch(
 // 显示的内容
 const showImage = computed(() => imageLoaded.value && !imageError.value && spriteConfig.value)
 const displayEmoji = computed(() => props.emoji)
+
+// 暴露给父组件
+defineExpose({
+  isUsingSprite: computed(() => showImage.value)
+})
 </script>
 
 <template>
