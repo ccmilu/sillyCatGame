@@ -71,11 +71,11 @@ function handleTouchStart() {
     </div>
 
     <div v-if="covered && !revealed" class="cover">
-      <PixelSprite emoji="🥣" :size="48" alt="碗" />
+      <PixelSprite emoji="🥣" :size="72" alt="碗" />
     </div>
 
     <div v-if="selected" class="selection-indicator">
-      <PixelSprite emoji="🐾" :size="24" alt="猫爪" />
+      <PixelSprite emoji="🐾" :size="36" alt="猫爪" />
     </div>
   </div>
 </template>

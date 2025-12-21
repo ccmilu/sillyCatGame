@@ -272,10 +272,10 @@ watch(() => gameStore.state, (state) => {
               <span class="item-emoji">{{ item.emoji }}</span>
             </div>
             <div v-if="isCovered && !isRevealing" class="cover">
-              <PixelSprite emoji="🥣" :size="48" alt="碗" />
+              <PixelSprite emoji="🥣" :size="72" alt="碗" />
             </div>
             <div v-if="gameStore.selectedPosition === currentDisplayPos" class="selection-indicator">
-              <PixelSprite emoji="🐾" :size="24" alt="猫爪" />
+              <PixelSprite emoji="🐾" :size="36" alt="猫爪" />
             </div>
           </div>
         </div>
@@ -309,7 +309,7 @@ watch(() => gameStore.state, (state) => {
       <!-- 小猫区域 -->
       <div class="cat-area">
         <div class="cat-sprite" :class="{ 'is-thinking': gameStore.state === 'selecting' }">
-          <PixelSprite emoji="🐱" :size="64" alt="小猫" />
+          <PixelSprite emoji="🐱" :size="96" alt="小猫" />
         </div>
         <div v-if="gameStore.state === 'selecting'" class="cat-thought">
           🤔 要碰哪个呢...

@@ -34,7 +34,7 @@ const animationClass = computed(() => {
     <div class="blogger-body">
       <!-- 头部/表情 -->
       <div class="blogger-head" :class="animationClass">
-        <PixelSprite :emoji="emoji" :size="64" alt="博主表情" @sprite-loaded="handleSpriteLoaded" />
+        <PixelSprite :emoji="emoji" :size="96" alt="博主表情" @sprite-loaded="handleSpriteLoaded" />
       </div>
 
       <!-- 身体（仅在使用emoji时显示） -->

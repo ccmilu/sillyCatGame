@@ -12,6 +12,9 @@ const emit = defineEmits<{
   (e: 'sprite-loaded', loaded: boolean): void
 }>()
 
+// 全局图片缓存，避免重复加载导致闪现
+const imageCache = new Map<string, boolean>()
+
 const imageLoaded = ref(false)
 const imageError = ref(false)
 const currentSrc = ref('')
@@ -31,15 +34,30 @@ const spriteConfig = computed(() => {
   return getSpriteByEmoji(props.emoji)
 })
 
-// 加载图片
+// 加载图片（带缓存）
 function loadImage(src: string) {
-  imageLoaded.value = false
-  imageError.value = false
   currentSrc.value = src
+
+  // 如果已经缓存过，直接使用缓存状态
+  if (imageCache.has(src)) {
+    const cached = imageCache.get(src)!
+    imageLoaded.value = cached
+    imageError.value = !cached
+    emit('sprite-loaded', cached)
+    return
+  }
+
+  // 首次加载时先不改变状态，避免闪现
+  // 只有当没有任何已加载图片时才显示loading状态
+  if (!imageLoaded.value) {
+    imageLoaded.value = false
+    imageError.value = false
+  }
 
   const img = new Image()
   img.onload = () => {
     if (currentSrc.value === src) {
+      imageCache.set(src, true)
       imageLoaded.value = true
       imageError.value = false
       emit('sprite-loaded', true)
@@ -47,6 +65,7 @@ function loadImage(src: string) {
   }
   img.onerror = () => {
     if (currentSrc.value === src) {
+      imageCache.set(src, false)
       imageError.value = true
       imageLoaded.value = false
       emit('sprite-loaded', false)
