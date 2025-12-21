@@ -2,7 +2,7 @@ import type { Item } from '@/types/game'
 
 // 可用物品列表
 export const ITEMS: Item[] = [
-  { id: 'ball', name: '球', emoji: '🔴' },
+  { id: 'ball', name: '球', emoji: '🎾' },
   { id: 'fish-toy', name: '小鱼', emoji: '🐠' },
   { id: 'mouse', name: '老鼠', emoji: '🐭' },
   { id: 'yarn', name: '毛线', emoji: '🧶' },
