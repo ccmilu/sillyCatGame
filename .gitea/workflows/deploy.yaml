@@ -35,10 +35,9 @@ jobs:
         env:
           VITE_APP_VERSION: ${{ github.sha }}
 
-      - name: Deploy to Cloudflare Pages
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: Publish to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=sillycatgame
+          command: pages deploy dist --project-name=sillycatgame --branch=main
