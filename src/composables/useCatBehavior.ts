@@ -13,6 +13,17 @@ export interface CatDecision {
   isCorrect: boolean
 }
 
+// 加权随机选择
+function weightedRandom(weights: number[]): number {
+  const total = weights.reduce((sum, w) => sum + w, 0)
+  let random = Math.random() * total
+  for (let i = 0; i < weights.length; i++) {
+    random -= weights[i]
+    if (random <= 0) return i
+  }
+  return weights.length - 1
+}
+
 export function useCatBehavior() {
   const currentState = ref<CatState>('idle')
   const currentPosition = ref<number | null>(null)
@@ -22,13 +33,47 @@ export function useCatBehavior() {
   function generateBehavior(
     targetPosition: number,
     totalItems: number,
-    round: number
+    round: number,
+    hintCounts?: number[]  // 新增：暗示点击次数
   ): CatDecision {
     const actions: CatAction[] = []
 
-    // 基础正确率（随回合增加略微提高，但始终较低）
-    const baseCorrectRate = Math.min(0.3 + round * 0.02, 0.5)
-    const isCorrect = Math.random() < baseCorrectRate
+    // 计算最终选择
+    let finalChoice: number
+    let isCorrect: boolean
+
+    if (hintCounts && hintCounts.some(c => c > 0)) {
+      // 有暗示数据时，使用加权随机
+      // 15% 概率完全随机（小猫不听话）
+      if (Math.random() < 0.15) {
+        finalChoice = Math.floor(Math.random() * totalItems)
+        isCorrect = finalChoice === targetPosition
+      } else {
+        // 计算每个位置的权重
+        const weights = hintCounts.map((count) => {
+          // 基础权重
+          let weight = 1
+          // 点击加成：点击越多权重越高
+          weight += count * 2
+          return weight
+        })
+
+        finalChoice = weightedRandom(weights)
+        isCorrect = finalChoice === targetPosition
+      }
+    } else {
+      // 无暗示时，使用原来的随机逻辑
+      const baseCorrectRate = Math.min(0.3 + round * 0.02, 0.5)
+      isCorrect = Math.random() < baseCorrectRate
+
+      if (isCorrect) {
+        finalChoice = targetPosition
+      } else {
+        do {
+          finalChoice = Math.floor(Math.random() * totalItems)
+        } while (finalChoice === targetPosition)
+      }
+    }
 
     // 1. 思考阶段
     actions.push({
@@ -77,16 +122,6 @@ export function useCatBehavior() {
     }
 
     // 4. 最终选择
-    let finalChoice: number
-    if (isCorrect) {
-      finalChoice = targetPosition
-    } else {
-      // 随机选一个错误的
-      do {
-        finalChoice = Math.floor(Math.random() * totalItems)
-      } while (finalChoice === targetPosition)
-    }
-
     actions.push({
       type: 'reach',
       targetPosition: finalChoice,

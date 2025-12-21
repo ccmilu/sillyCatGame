@@ -12,6 +12,7 @@ export type GameState =
   | 'speaking'           // 博主说指令
   | 'covering'           // 盖住物品
   | 'shuffling'          // 打乱位置
+  | 'hinting'            // 博主模式: 暗示阶段
   | 'selecting'          // 小猫模式: 玩家选择
   | 'cat-selecting'      // 博主模式: 小猫选择
   | 'revealing'          // 揭示结果

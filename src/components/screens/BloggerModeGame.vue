@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, reactive } from 'vue'
 import PixelButton from '../common/PixelButton.vue'
 import PixelSprite from '../common/PixelSprite.vue'
 import GameHeader from '../ui/GameHeader.vue'
@@ -30,6 +30,17 @@ const resultCorrect = ref(false)
 const slotPositions = ref<number[]>([])
 const swappingSlots = ref<[number, number] | null>(null)
 const SLOT_WIDTH = 96 // 80px + 16px gap
+
+// 暗示阶段相关
+const hintCounts = ref<number[]>([])
+const hintTimeLeft = ref(3)
+const isHinting = computed(() => gameStore.state === 'hinting')
+const catLookingUp = ref(false)
+
+// 点击动画状态
+const clickAnimations = reactive<{ [key: number]: { bounce: boolean, floats: number[] } }>({})
+const lastClickTime = ref(0)
+const CLICK_COOLDOWN = 150 // 点击冷却时间 ms
 
 // 根据原始顺序排列物品，使用 transform 偏移实现动画
 const displayItems = computed(() => {
@@ -65,6 +76,16 @@ function initRound() {
   slotPositions.value = items.map((_, i) => i)
   swappingSlots.value = null
 
+  // 重置暗示相关状态
+  hintCounts.value = Array(items.length).fill(0)
+  hintTimeLeft.value = 3
+  catLookingUp.value = false
+
+  // 初始化点击动画状态
+  items.forEach((_, i) => {
+    clickAnimations[i] = { bounce: false, floats: [] }
+  })
+
   catEmoji.value = '🐱'
   catThought.value = ''
   catPawPosition.value = null
@@ -90,11 +111,11 @@ function selectTarget(originalIndex: number) {
 
   // 1.5秒后开始打乱
   setTimeout(() => {
-    startShuffleAndCatSelection()
+    startShuffleAndHint()
   }, 1500)
 }
 
-async function startShuffleAndCatSelection() {
+async function startShuffleAndHint() {
   // 直接开始打乱（不遮盖）
   gameStore.setState('shuffling')
   showSpeech.value = false
@@ -137,14 +158,86 @@ async function startShuffleAndCatSelection() {
 
   await delay(300)
 
-  // 小猫开始选择
-  gameStore.setState('cat-selecting')
+  // 进入暗示阶段
+  await startHintPhase()
+}
 
-  // 生成小猫行为
+async function startHintPhase() {
+  gameStore.setState('hinting')
+  hintCounts.value = Array(gameStore.items.length).fill(0)
+  catEmoji.value = '🐱'
+  catThought.value = '喵?'
+
+  // 3秒倒计时
+  for (let i = 3; i > 0; i--) {
+    hintTimeLeft.value = i
+    await delay(1000)
+  }
+
+  // 进入小猫选择阶段
+  await startCatSelection()
+}
+
+// 处理暗示点击
+function handleHintClick(displayPos: number) {
+  if (!isHinting.value) return
+
+  // 点击冷却
+  const now = Date.now()
+  if (now - lastClickTime.value < CLICK_COOLDOWN) return
+  lastClickTime.value = now
+
+  // 增加点击计数
+  hintCounts.value[displayPos]++
+
+  // 触发点击动画
+  triggerClickAnimation(displayPos)
+
+  // 小猫反应
+  triggerCatReaction()
+}
+
+function triggerClickAnimation(displayPos: number) {
+  // 弹跳动画
+  clickAnimations[displayPos].bounce = true
+  setTimeout(() => {
+    clickAnimations[displayPos].bounce = false
+  }, 300)
+
+  // 飘字动画
+  const floatId = Date.now()
+  clickAnimations[displayPos].floats.push(floatId)
+  setTimeout(() => {
+    const idx = clickAnimations[displayPos].floats.indexOf(floatId)
+    if (idx > -1) {
+      clickAnimations[displayPos].floats.splice(idx, 1)
+    }
+  }, 600)
+}
+
+function triggerCatReaction() {
+  // 小猫抬头看
+  catLookingUp.value = true
+  catEmoji.value = '😺'
+  catThought.value = '喵!'
+
+  setTimeout(() => {
+    catLookingUp.value = false
+    catEmoji.value = '🐱'
+    catThought.value = '喵?'
+  }, 400)
+}
+
+async function startCatSelection() {
+  gameStore.setState('cat-selecting')
+  catThought.value = ''
+
+  // 生成小猫行为，传入暗示数据
   const decision = catBehavior.generateBehavior(
     gameStore.targetPosition,
     gameStore.items.length,
-    gameStore.currentRound
+    gameStore.currentRound,
+    hintCounts.value  // 传入暗示数据
   )
 
   // 执行小猫行为
@@ -195,7 +288,6 @@ async function startShuffleAndCatSelection() {
 }
 
 function handleCatStateChange(state: CatState, position: number | null) {
-  // 将显示位置转换为当前视觉位置
   catPawPosition.value = position
 
   switch (state) {
@@ -227,6 +319,11 @@ function isSwapping(displayPos: number): boolean {
   if (!swappingSlots.value) return false
   return swappingSlots.value.includes(displayPos)
 }
+
+// 获取位置的点击次数
+function getClickCount(displayPos: number): number {
+  return hintCounts.value[displayPos] || 0
+}
 </script>
 
 <template>
@@ -256,16 +353,36 @@ function isSwapping(displayPos: number): boolean {
             :class="{
               'is-swapping': isSwapping(currentDisplayPos),
               'is-selectable': gameStore.state === 'selecting-target',
+              'is-hintable': isHinting,
+              'is-bouncing': clickAnimations[currentDisplayPos]?.bounce,
               'is-selected': catPawPosition === currentDisplayPos,
               'is-revealed': isRevealing,
               'is-target': isRevealing && gameStore.targetPosition === currentDisplayPos,
               'is-wrong': isRevealing && catPawPosition === currentDisplayPos && gameStore.targetPosition !== currentDisplayPos
             }"
-            @click="selectTarget(originalIndex)"
+            @click="gameStore.state === 'selecting-target' ? selectTarget(originalIndex) : handleHintClick(currentDisplayPos)"
           >
             <div class="item-content">
               <span class="item-emoji">{{ item.emoji }}</span>
             </div>
+
+            <!-- 点击计数气泡 -->
+            <div v-if="isHinting && getClickCount(currentDisplayPos) > 0" class="click-bubble">
+              {{ getClickCount(currentDisplayPos) }}
+            </div>
+
+            <!-- 飘字 +1 -->
+            <div
+              v-for="floatId in clickAnimations[currentDisplayPos]?.floats || []"
+              :key="floatId"
+              class="float-text"
+            >
+              +1
+            </div>
+
+            <!-- 波纹效果 -->
+            <div v-if="clickAnimations[currentDisplayPos]?.bounce" class="ripple" />
+
             <div v-if="catPawPosition === currentDisplayPos" class="selection-indicator">
               <span>🐾</span>
             </div>
@@ -280,6 +397,12 @@ function isSwapping(displayPos: number): boolean {
           <template v-else-if="gameStore.state === 'shuffling'">
             <span>注意看物品的移动!</span>
           </template>
+          <template v-else-if="gameStore.state === 'hinting'">
+            <span class="hint-countdown">
+              点击物品暗示小猫！
+              <span class="countdown">{{ hintTimeLeft }}</span>
+            </span>
+          </template>
           <template v-else-if="gameStore.state === 'cat-selecting'">
             <span>小猫正在思考...</span>
           </template>
@@ -289,18 +412,18 @@ function isSwapping(displayPos: number): boolean {
         <div v-if="showResult" class="result-hint">
           <template v-if="resultCorrect">
             <span class="result-emoji">🎉</span>
-            <span class="result-text success">小猫蒙对了!</span>
+            <span class="result-text success">小猫选对了!</span>
           </template>
           <template v-else>
             <span class="result-emoji">😅</span>
-            <span class="result-text fail">小猫蒙错了~</span>
+            <span class="result-text fail">小猫选错了~</span>
           </template>
         </div>
       </div>
 
       <!-- 小猫区域 -->
       <div class="cat-area">
-        <div class="cat-sprite" :class="{ 'is-thinking': catBehavior.isAnimating.value }">
+        <div class="cat-sprite" :class="{ 'is-thinking': catBehavior.isAnimating.value, 'is-looking-up': catLookingUp }">
           <PixelSprite src="/sprites/cat.png" :emoji="catEmoji" :size="64" alt="小猫" />
         </div>
         <div v-if="catThought" class="cat-thought">
@@ -402,6 +525,34 @@ function isSwapping(displayPos: number): boolean {
   box-shadow: 0 4px 0 0 rgba(0, 0, 0, 0.3);
 }
 
+/* 暗示阶段可点击样式 */
+.item-slot-wrapper.is-hintable {
+  cursor: pointer;
+  border-color: var(--warning);
+}
+
+.item-slot-wrapper.is-hintable:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 12px rgba(255, 107, 107, 0.5);
+}
+
+.item-slot-wrapper.is-hintable:active {
+  transform: translateX(var(--slot-offset, 0)) scale(0.95);
+}
+
+/* 点击弹跳动画 */
+.item-slot-wrapper.is-bouncing {
+  animation: click-bounce 0.3s ease-out;
+  border-color: var(--accent);
+  box-shadow: 0 0 20px rgba(255, 107, 107, 0.8);
+}
+
+@keyframes click-bounce {
+  0% { transform: translateX(var(--slot-offset, 0)) scale(1); }
+  30% { transform: translateX(var(--slot-offset, 0)) scale(1.15); }
+  100% { transform: translateX(var(--slot-offset, 0)) scale(1); }
+}
+
 .item-slot-wrapper.is-selected {
   border-color: var(--warning);
   box-shadow: 0 0 0 4px var(--warning);
@@ -439,6 +590,77 @@ function isSwapping(displayPos: number): boolean {
   display: block;
 }
 
+/* 点击计数气泡 */
+.click-bubble {
+  position: absolute;
+  top: -12px;
+  right: -12px;
+  width: 28px;
+  height: 28px;
+  background: var(--accent);
+  color: white;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: bold;
+  animation: bubble-pop 0.3s ease-out;
+  box-shadow: 0 2px 8px rgba(255, 107, 107, 0.5);
+}
+
+@keyframes bubble-pop {
+  0% { transform: scale(0); }
+  50% { transform: scale(1.3); }
+  100% { transform: scale(1); }
+}
+
+/* 飘字 +1 */
+.float-text {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 18px;
+  font-weight: bold;
+  color: var(--accent);
+  pointer-events: none;
+  animation: float-up 0.6s ease-out forwards;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+@keyframes float-up {
+  0% {
+    transform: translateX(-50%) translateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(-50%) translateY(-40px);
+    opacity: 0;
+  }
+}
+
+/* 波纹效果 */
+.ripple {
+  position: absolute;
+  inset: -4px;
+  border: 3px solid var(--accent);
+  border-radius: 4px;
+  animation: ripple 0.4s ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes ripple {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.3);
+    opacity: 0;
+  }
+}
+
 .selection-indicator {
   position: absolute;
   bottom: -20px;
@@ -460,6 +682,32 @@ function isSwapping(displayPos: number): boolean {
   text-transform: uppercase;
   letter-spacing: 2px;
   min-height: 20px;
+}
+
+.hint-countdown {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--warning);
+  font-weight: bold;
+}
+
+.countdown {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  background: var(--accent);
+  color: white;
+  border-radius: 50%;
+  font-size: 16px;
+  animation: countdown-pulse 1s ease-in-out infinite;
+}
+
+@keyframes countdown-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
 }
 
 .result-hint {
@@ -511,10 +759,19 @@ function isSwapping(displayPos: number): boolean {
   animation: cat-thinking 0.8s ease-in-out infinite;
 }
 
+.cat-sprite.is-looking-up {
+  animation: look-up 0.4s ease-out;
+}
+
 @keyframes cat-thinking {
   0%, 100% { transform: translateY(0) rotate(0deg); }
   25% { transform: translateY(-4px) rotate(-5deg); }
   75% { transform: translateY(-4px) rotate(5deg); }
+}
+
+@keyframes look-up {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
 }
 
 .cat-thought {
