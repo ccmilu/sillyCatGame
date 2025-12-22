@@ -1,6 +1,96 @@
 import { ref, computed } from 'vue'
 import type { CatState } from '@/types/game'
 
+// ============================================
+// 🎮 游戏配置参数（统一管理，方便调整）
+// ============================================
+
+// --- 原版模式：小猫行为配置 ---
+export const BEHAVIOR_CONFIG = {
+  // 随机不听话概率（忽略暗示）
+  disobeyChance: 0.15,
+  // 点击加成权重倍数
+  clickWeightMultiplier: 2,
+  // 基础正确率 = min(baseRate + round * ratePerRound, maxRate)
+  baseCorrectRate: 0.3,
+  correctRatePerRound: 0.02,
+  maxCorrectRate: 0.5,
+
+  // 思考阶段
+  thinkDurationBase: 800,
+  thinkDurationRandom: 500,
+
+  // 看博主
+  lookChance: 0.6,
+  lookDurationBase: 500,
+  lookDurationRandom: 300,
+
+  // 犹豫阶段
+  maxHesitateCount: 3,  // 0 到 maxHesitateCount-1 次犹豫
+  hesitateDurationBase: 400,
+  hesitateDurationRandom: 300,
+  retractDuration: 300,
+  lookAgainChance: 0.4,
+  lookAgainDuration: 400,
+
+  // 最终选择
+  reachDuration: 500,
+  finalDuration: 300,
+}
+
+// --- 博主模式：拉扯玩法配置 ---
+export const TUG_CONFIG = {
+  // 时间设置
+  totalTime: 7,              // 总时间（秒）
+  lockdownTime: 1.5,         // 最后N秒进入决胜期
+  freezeTime: 0.5,           // 最后N秒定格
+
+  // 小猫移动间隔（毫秒）
+  moveInterval: [800, 1200] as [number, number],           // 普通阶段
+  lockdownMoveInterval: [150, 300] as [number, number],    // 决胜期（加速）
+
+  // 蓄力时间（毫秒）
+  chargeTime: 200,           // 普通阶段
+  lockdownChargeTime: 80,    // 决胜期
+
+  // 吸引机制
+  attractResistChance: 0.1,  // 吸引后抵抗跑走的概率
+  clickCooldown: 100,        // 点击冷却（毫秒）
+
+  // 错误偏向
+  wrongBias: 0.85,           // 初始偏向错误物品的概率
+
+  // 动态吸引时间：根据点击频率(CPS)调整
+  // [频率阈值, 吸引时间] - 频率越高，吸引时间越短
+  attractByFrequency: [
+    { minCPS: 0, duration: 450 },   // 0-2次/秒
+    { minCPS: 2, duration: 390 },   // 2-4次/秒
+    { minCPS: 4, duration: 200 },   // 4-5次/秒
+    { minCPS: 5, duration: 120 },   // 5-6次/秒
+    { minCPS: 6, duration: 80 },    // 6-7次/秒
+    { minCPS: 7, duration: 40 },    // 7+次/秒（几乎跟不上）
+  ],
+  frequencyWindow: 800,      // 计算频率的时间窗口（毫秒）
+
+  // 小猫性格概率
+  personalityChance: {
+    playful: 0.2,    // 调皮（会故意跑开）
+    stubborn: 0.3,   // 固执（更难拉走）
+    // normal = 1 - playful - stubborn
+  },
+
+  // 调皮猫跑开概率
+  playfulRunAwayChance: 0.3,
+
+  // 性格对抵抗概率的影响（乘数）
+  personalityResistMultiplier: {
+    stubborn: 0.5,   // 固执猫更难拉走
+    playful: 0.3,    // 调皮猫容易被吸引走
+  },
+}
+
+// ============================================
+
 export interface CatAction {
   type: 'think' | 'look' | 'hesitate' | 'reach' | 'retract' | 'final'
   targetPosition?: number
@@ -44,8 +134,8 @@ export function useCatBehavior() {
 
     if (hintCounts && hintCounts.some(c => c > 0)) {
       // 有暗示数据时，使用加权随机
-      // 15% 概率完全随机（小猫不听话）
-      if (Math.random() < 0.15) {
+      // 一定概率完全随机（小猫不听话）
+      if (Math.random() < BEHAVIOR_CONFIG.disobeyChance) {
         finalChoice = Math.floor(Math.random() * totalItems)
         isCorrect = finalChoice === targetPosition
       } else {
@@ -54,7 +144,7 @@ export function useCatBehavior() {
           // 基础权重
           let weight = 1
           // 点击加成：点击越多权重越高
-          weight += count * 2
+          weight += count * BEHAVIOR_CONFIG.clickWeightMultiplier
           return weight
         })
 
@@ -63,7 +153,10 @@ export function useCatBehavior() {
       }
     } else {
       // 无暗示时，使用原来的随机逻辑
-      const baseCorrectRate = Math.min(0.3 + round * 0.02, 0.5)
+      const baseCorrectRate = Math.min(
+        BEHAVIOR_CONFIG.baseCorrectRate + round * BEHAVIOR_CONFIG.correctRatePerRound,
+        BEHAVIOR_CONFIG.maxCorrectRate
+      )
       isCorrect = Math.random() < baseCorrectRate
 
       if (isCorrect) {
@@ -78,19 +171,19 @@ export function useCatBehavior() {
     // 1. 思考阶段
     actions.push({
       type: 'think',
-      duration: 800 + Math.random() * 500
+      duration: BEHAVIOR_CONFIG.thinkDurationBase + Math.random() * BEHAVIOR_CONFIG.thinkDurationRandom
     })
 
     // 2. 可能看看博主（察言观色）
-    if (Math.random() < 0.6) {
+    if (Math.random() < BEHAVIOR_CONFIG.lookChance) {
       actions.push({
         type: 'look',
-        duration: 500 + Math.random() * 300
+        duration: BEHAVIOR_CONFIG.lookDurationBase + Math.random() * BEHAVIOR_CONFIG.lookDurationRandom
       })
     }
 
     // 3. 犹豫/试探阶段 - 可能会伸出爪子又缩回
-    const hesitateCount = Math.floor(Math.random() * 3) // 0-2次犹豫
+    const hesitateCount = Math.floor(Math.random() * BEHAVIOR_CONFIG.maxHesitateCount) // 0 到 maxHesitateCount-1 次犹豫
     const triedPositions: number[] = []
 
     for (let i = 0; i < hesitateCount; i++) {
@@ -104,19 +197,19 @@ export function useCatBehavior() {
       actions.push({
         type: 'hesitate',
         targetPosition: tryPosition,
-        duration: 400 + Math.random() * 300
+        duration: BEHAVIOR_CONFIG.hesitateDurationBase + Math.random() * BEHAVIOR_CONFIG.hesitateDurationRandom
       })
 
       actions.push({
         type: 'retract',
-        duration: 300
+        duration: BEHAVIOR_CONFIG.retractDuration
       })
 
       // 可能再看看博主
-      if (Math.random() < 0.4) {
+      if (Math.random() < BEHAVIOR_CONFIG.lookAgainChance) {
         actions.push({
           type: 'look',
-          duration: 400
+          duration: BEHAVIOR_CONFIG.lookAgainDuration
         })
       }
     }
@@ -125,13 +218,13 @@ export function useCatBehavior() {
     actions.push({
       type: 'reach',
       targetPosition: finalChoice,
-      duration: 500
+      duration: BEHAVIOR_CONFIG.reachDuration
     })
 
     actions.push({
       type: 'final',
       targetPosition: finalChoice,
-      duration: 300
+      duration: BEHAVIOR_CONFIG.finalDuration
     })
 
     return {
@@ -230,20 +323,7 @@ export interface TugOfWarController {
   reset: () => void
 }
 
-// 拉扯阶段配置
-const TUG_CONFIG = {
-  totalTime: 7,              // 总时间 7秒
-  lockdownTime: 1.5,         // 最后1.5秒进入决胜期
-  freezeTime: 0.5,           // 最后0.5秒定格
-  moveInterval: [1200, 1800], // 小猫移动间隔 1.2-1.8秒
-  lockdownMoveInterval: [200, 400], // 决胜期移动间隔（加速）
-  chargeTime: 300,           // 蓄力时间 0.3秒
-  lockdownChargeTime: 100,   // 决胜期蓄力时间（更短）
-  attractResistChance: 0.3,  // 吸引后抵抗跑走的概率
-  clickCooldown: 300,        // 点击冷却 0.3秒
-}
-
-export function useTugOfWar(itemCount: number, _targetPosition?: number): TugOfWarController {
+export function useTugOfWar(itemCount: number, targetPosition?: number): TugOfWarController {
   // 内部状态
   let pawPosition = Math.floor(Math.random() * itemCount) // 随机初始位置
   let isCharging = false
@@ -256,12 +336,17 @@ export function useTugOfWar(itemCount: number, _targetPosition?: number): TugOfW
   let gameTimer: ReturnType<typeof setInterval> | null = null
   let moveTimer: ReturnType<typeof setTimeout> | null = null
   let chargeTimer: ReturnType<typeof setTimeout> | null = null
+  let attractTimer: ReturnType<typeof setTimeout> | null = null
 
   // 状态回调
   let onStateChange: ((state: TugOfWarState) => void) | null = null
 
   // 吸引位置（玩家点击的位置）
   let attractedPosition: number | null = null
+  let isAttracted = false  // 是否在吸引期间
+
+  // 点击时间记录（用于计算频率）
+  const clickHistory: number[] = []
 
   // 上次点击时间
   let lastClickTime = 0
@@ -272,9 +357,10 @@ export function useTugOfWar(itemCount: number, _targetPosition?: number): TugOfW
   // 随机小猫性格
   function rollPersonality(): CatPersonality {
     const roll = Math.random()
-    if (roll < 0.2) return 'playful'    // 20% 调皮
-    if (roll < 0.5) return 'stubborn'   // 30% 固执
-    return 'normal'                      // 50% 正常
+    const { playful, stubborn } = TUG_CONFIG.personalityChance
+    if (roll < playful) return 'playful'
+    if (roll < playful + stubborn) return 'stubborn'
+    return 'normal'
   }
 
   // 获取当前状态
@@ -295,20 +381,63 @@ export function useTugOfWar(itemCount: number, _targetPosition?: number): TugOfW
     }
   }
 
-  // 随机获取下一个位置（排除当前位置，考虑吸引）
+  // 计算当前点击频率（每秒点击次数）
+  function calculateClickFrequency(): number {
+    const now = Date.now()
+    const windowStart = now - TUG_CONFIG.frequencyWindow
+
+    // 清理过期的点击记录
+    while (clickHistory.length > 0 && clickHistory[0] < windowStart) {
+      clickHistory.shift()
+    }
+
+    // 计算频率：点击次数 / 时间窗口（秒）
+    if (clickHistory.length === 0) return 0
+    return clickHistory.length / (TUG_CONFIG.frequencyWindow / 1000)
+  }
+
+  // 根据频率获取吸引时间
+  function getAttractDuration(): number {
+    const cps = calculateClickFrequency()
+    const configs = TUG_CONFIG.attractByFrequency
+
+    // 从高频率到低频率查找匹配的配置
+    for (let i = configs.length - 1; i >= 0; i--) {
+      if (cps >= configs[i].minCPS) {
+        return configs[i].duration
+      }
+    }
+    return configs[0].duration
+  }
+
+  // 随机获取下一个位置（偏向错误物品）
   function getRandomPosition(exclude?: number): number {
-    // 如果有吸引位置，有概率留在吸引位置
-    if (attractedPosition !== null && pawPosition === attractedPosition) {
-      // 根据性格决定抵抗跑走的概率
+    // 如果在吸引期间，有小概率留在吸引位置
+    if (isAttracted && attractedPosition !== null && pawPosition === attractedPosition) {
       let resistChance = TUG_CONFIG.attractResistChance
-      if (personality === 'stubborn') resistChance *= 0.5  // 固执猫更容易跑
-      if (personality === 'playful') resistChance *= 0.3   // 调皮猫更容易跑
+      if (personality === 'stubborn') resistChance *= TUG_CONFIG.personalityResistMultiplier.stubborn
+      if (personality === 'playful') resistChance *= TUG_CONFIG.personalityResistMultiplier.playful
 
       if (Math.random() < resistChance) {
         return pawPosition  // 留在原地
       }
     }
 
+    // 偏向选择错误物品
+    if (targetPosition !== undefined && Math.random() < TUG_CONFIG.wrongBias) {
+      // 85% 概率选择非目标位置
+      const wrongPositions = []
+      for (let i = 0; i < itemCount; i++) {
+        if (i !== targetPosition && i !== exclude) {
+          wrongPositions.push(i)
+        }
+      }
+      if (wrongPositions.length > 0) {
+        return wrongPositions[Math.floor(Math.random() * wrongPositions.length)]
+      }
+    }
+
+    // 否则随机选择
     let pos: number
     do {
       pos = Math.floor(Math.random() * itemCount)
@@ -363,23 +492,39 @@ export function useTugOfWar(itemCount: number, _targetPosition?: number): TugOfW
     if (now - lastClickTime < TUG_CONFIG.clickCooldown) return
     lastClickTime = now
 
-    // 清除当前的蓄力
+    // 记录点击时间（用于计算频率）
+    clickHistory.push(now)
+
+    // 清除当前的蓄力和之前的吸引计时器
     if (chargeTimer) {
       clearTimeout(chargeTimer)
       isCharging = false
+    }
+    if (attractTimer) {
+      clearTimeout(attractTimer)
     }
 
     // 记录吸引位置
     attractedPosition = position
 
-    // 调皮猫：30%概率跑到其他位置
-    if (personality === 'playful' && Math.random() < 0.3) {
+    // 调皮猫：一定概率跑到其他位置
+    if (personality === 'playful' && Math.random() < TUG_CONFIG.playfulRunAwayChance) {
       pawPosition = getRandomPosition(position)
     } else {
       pawPosition = position
     }
 
+    isAttracted = true
     notifyChange()
+
+    // 根据点击频率动态计算吸引时间
+    const duration = getAttractDuration()
+
+    // 吸引效果结束后标记
+    attractTimer = setTimeout(() => {
+      isAttracted = false
+      attractedPosition = null
+    }, duration)
   }
 
   // 开始拉扯
@@ -392,7 +537,9 @@ export function useTugOfWar(itemCount: number, _targetPosition?: number): TugOfW
     isCharging = false
     isLockdown = false
     isFrozen = false
+    isAttracted = false
     attractedPosition = null
+    clickHistory.length = 0  // 清空点击历史
 
     notifyChange()
 
@@ -447,6 +594,10 @@ export function useTugOfWar(itemCount: number, _targetPosition?: number): TugOfW
       clearTimeout(chargeTimer)
       chargeTimer = null
     }
+    if (attractTimer) {
+      clearTimeout(attractTimer)
+      attractTimer = null
+    }
 
     return pawPosition
   }
@@ -458,9 +609,11 @@ export function useTugOfWar(itemCount: number, _targetPosition?: number): TugOfW
     isCharging = false
     isLockdown = false
     isFrozen = false
+    isAttracted = false
     timeRemaining = TUG_CONFIG.totalTime
     personality = 'normal'
     attractedPosition = null
+    clickHistory.length = 0
   }
 
   return {
