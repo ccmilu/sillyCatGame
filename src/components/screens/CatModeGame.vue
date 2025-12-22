@@ -32,7 +32,15 @@ const slotPositions = ref<number[]>([])
 const swappingSlots = ref<[number, number] | null>(null)
 
 // 物品槽位宽度（用于计算偏移）
-const SLOT_WIDTH = 96 // 80px + 16px gap
+const GAP = 16
+
+// 动态计算槽位宽度（适配移动端）
+const slotWidth = computed(() => {
+  if (typeof window !== 'undefined' && window.innerWidth <= 480) {
+    return 64 + GAP  // 移动端: 64px + 16px gap
+  }
+  return 80 + GAP    // 桌面端: 80px + 16px gap
+})
 
 // 根据原始顺序排列物品，但使用 transform 偏移
 const displayItems = computed(() => {
@@ -41,7 +49,7 @@ const displayItems = computed(() => {
 
   return items.map((item, originalIndex) => {
     const currentDisplayPos = slotPositions.value[originalIndex] ?? originalIndex
-    const offset = (currentDisplayPos - originalIndex) * SLOT_WIDTH
+    const offset = (currentDisplayPos - originalIndex) * slotWidth.value
     return {
       item,
       originalIndex,
