@@ -25,6 +25,9 @@ const catPawPosition = ref<number | null>(null)
 const showResult = ref(false)
 const resultCorrect = ref(false)
 
+// 物品行 ref（用于计算爪子位置）
+const itemsRowRef = ref<HTMLElement | null>(null)
+
 // 槽位位置映射 - 用于动画
 const slotPositions = ref<number[]>([])
 const swappingSlots = ref<[number, number] | null>(null)
@@ -72,6 +75,29 @@ const displayItems = computed(() => {
 })
 
 const isRevealing = computed(() => ['revealing', 'rewarding'].includes(gameStore.state))
+
+// 计算浮动爪子的位置（相对于物品行中心）
+const floatingPawStyle = computed(() => {
+  if (catPawPosition.value === null || !isTugOfWar.value) {
+    return { display: 'none' }
+  }
+
+  const itemCount = gameStore.items.length
+  const totalWidth = itemCount * slotWidth.value - GAP  // 减去最后一个gap
+  const halfTotal = totalWidth / 2
+
+  // 爪子应该在第 catPawPosition 个物品的中心
+  const slotCenter = catPawPosition.value * slotWidth.value + (slotWidth.value - GAP) / 2
+
+  // 相对于中心的偏移
+  const offsetX = slotCenter - halfTotal
+
+  // 使用 CSS 变量传递位置，避免和动画冲突
+  return {
+    '--paw-offset': `${offsetX}px`,
+    '--paw-transition': tugState.value?.isLockdown ? '0.15s' : '0.3s'
+  } as Record<string, string>
+})
 
 // 初始化回合
 onMounted(() => {
@@ -393,7 +419,7 @@ function getClickCount(displayPos: number): number {
 
       <!-- 物品区域 -->
       <div class="items-area">
-        <div class="items-row">
+        <div class="items-row" ref="itemsRowRef">
           <div
             v-for="{ item, originalIndex, currentDisplayPos, offset } in displayItems"
             :key="item.id"
@@ -407,7 +433,6 @@ function getClickCount(displayPos: number): number {
               'is-bouncing': clickAnimations[currentDisplayPos]?.bounce,
               'is-selected': catPawPosition === currentDisplayPos,
               'is-paw-here': isTugOfWar && catPawPosition === currentDisplayPos,
-              'is-lockdown': isTugOfWar && tugState?.isLockdown,
               'is-revealed': isRevealing,
               'is-target': isRevealing && gameStore.targetPosition === currentDisplayPos,
               'is-wrong': isRevealing && catPawPosition === currentDisplayPos && gameStore.targetPosition !== currentDisplayPos
@@ -435,15 +460,27 @@ function getClickCount(displayPos: number): number {
             <!-- 波纹效果 -->
             <div v-if="clickAnimations[currentDisplayPos]?.bounce" class="ripple" />
 
-            <!-- 猫爪 -->
+            <!-- 猫爪（揭示阶段才在物品下显示） -->
             <div
-              v-if="catPawPosition === currentDisplayPos"
+              v-if="isRevealing && catPawPosition === currentDisplayPos"
               class="selection-indicator"
-              :class="{ 'is-charging': tugState?.isCharging }"
             >
-              <PixelSprite emoji="🐾" :size="36" alt="猫爪" />
+              <PixelSprite emoji="🐾" :size="48" alt="猫爪" />
             </div>
           </div>
+        </div>
+
+        <!-- 浮动爪子（拉扯阶段） -->
+        <div
+          v-if="isTugOfWar && catPawPosition !== null"
+          class="floating-paw"
+          :class="{
+            'is-charging': tugState?.isCharging,
+            'is-lockdown': tugState?.isLockdown
+          }"
+          :style="floatingPawStyle"
+        >
+          <PixelSprite emoji="🐾" :size="56" alt="猫爪" />
         </div>
 
         <!-- 状态提示 -->
@@ -629,15 +666,6 @@ function getClickCount(displayPos: number): number {
   box-shadow: 0 0 16px rgba(76, 175, 80, 0.6);
 }
 
-.item-slot-wrapper.is-lockdown {
-  animation: lockdown-pulse 0.5s ease-in-out infinite;
-}
-
-@keyframes lockdown-pulse {
-  0%, 100% { box-shadow: 0 0 8px rgba(255, 107, 107, 0.4); }
-  50% { box-shadow: 0 0 16px rgba(255, 107, 107, 0.8); }
-}
-
 /* 点击弹跳动画 */
 .item-slot-wrapper.is-bouncing {
   animation: click-bounce 0.3s ease-out;
@@ -759,31 +787,52 @@ function getClickCount(displayPos: number): number {
   }
 }
 
+/* 结果阶段的爪子指示器 */
 .selection-indicator {
   position: absolute;
-  bottom: -20px;
+  bottom: -24px;
   left: 50%;
   transform: translateX(-50%);
   font-size: 20px;
   animation: paw-bounce 0.5s ease-out;
-  transition: transform 0.2s ease-out;
-}
-
-/* 爪子蓄力抖动（小猫准备跑走） */
-.selection-indicator.is-charging {
-  animation: paw-shake 0.15s ease-in-out infinite;
-}
-
-@keyframes paw-shake {
-  0%, 100% { transform: translateX(-50%) rotate(0deg); }
-  25% { transform: translateX(-50%) rotate(-8deg) translateX(-2px); }
-  75% { transform: translateX(-50%) rotate(8deg) translateX(2px); }
 }
 
 @keyframes paw-bounce {
   0% { transform: translateX(-50%) translateY(-20px); opacity: 0; }
   50% { transform: translateX(-50%) translateY(5px); }
   100% { transform: translateX(-50%) translateY(0); opacity: 1; }
+}
+
+/* 浮动爪子（拉扯阶段） */
+.floating-paw {
+  position: relative;
+  margin-top: 16px;
+  display: flex;
+  justify-content: center;
+  transform: translateX(var(--paw-offset, 0));
+  transition: transform var(--paw-transition, 0.3s) ease-out;
+}
+
+/* 蓄力抖动 - 使用内部元素避免和 transform 冲突 */
+.floating-paw.is-charging > * {
+  animation: paw-inner-shake 0.1s ease-in-out infinite;
+}
+
+@keyframes paw-inner-shake {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: translateX(-4px) rotate(-10deg); }
+  75% { transform: translateX(4px) rotate(10deg); }
+}
+
+/* 决胜期更激烈的抖动 */
+.floating-paw.is-lockdown > * {
+  animation: paw-inner-shake-fast 0.06s ease-in-out infinite;
+}
+
+@keyframes paw-inner-shake-fast {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: translateX(-6px) rotate(-15deg); }
+  75% { transform: translateX(6px) rotate(15deg); }
 }
 
 .state-hint {

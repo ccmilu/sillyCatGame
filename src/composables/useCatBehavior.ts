@@ -234,10 +234,12 @@ export interface TugOfWarController {
 const TUG_CONFIG = {
   totalTime: 7,              // 总时间 7秒
   lockdownTime: 1.5,         // 最后1.5秒进入决胜期
+  freezeTime: 0.5,           // 最后0.5秒定格
   moveInterval: [1200, 1800], // 小猫移动间隔 1.2-1.8秒
+  lockdownMoveInterval: [200, 400], // 决胜期移动间隔（加速）
   chargeTime: 300,           // 蓄力时间 0.3秒
-  attractDuration: 1500,     // 吸引持续时间 1.5秒
-  attractDecay: [1500, 1200, 1000, 800], // 边际递减吸引时间
+  lockdownChargeTime: 100,   // 决胜期蓄力时间（更短）
+  attractResistChance: 0.3,  // 吸引后抵抗跑走的概率
   clickCooldown: 300,        // 点击冷却 0.3秒
 }
 
@@ -246,29 +248,26 @@ export function useTugOfWar(itemCount: number, _targetPosition?: number): TugOfW
   let pawPosition = Math.floor(Math.random() * itemCount) // 随机初始位置
   let isCharging = false
   let isLockdown = false
+  let isFrozen = false  // 最后定格
   let timeRemaining = TUG_CONFIG.totalTime
   let personality: CatPersonality = 'normal'
 
   // 计时器
   let gameTimer: ReturnType<typeof setInterval> | null = null
   let moveTimer: ReturnType<typeof setTimeout> | null = null
-  let attractTimer: ReturnType<typeof setTimeout> | null = null
   let chargeTimer: ReturnType<typeof setTimeout> | null = null
 
   // 状态回调
   let onStateChange: ((state: TugOfWarState) => void) | null = null
 
-  // 吸引计数（用于边际递减）
-  const attractCounts: number[] = new Array(itemCount).fill(0)
+  // 吸引位置（玩家点击的位置）
+  let attractedPosition: number | null = null
 
   // 上次点击时间
   let lastClickTime = 0
 
   // 是否正在运行
   let isRunning = false
-
-  // 是否被吸引中（期间不会自己移动）
-  let isAttracted = false
 
   // 随机小猫性格
   function rollPersonality(): CatPersonality {
@@ -296,8 +295,20 @@ export function useTugOfWar(itemCount: number, _targetPosition?: number): TugOfW
     }
   }
 
-  // 随机获取下一个位置（排除当前位置）
+  // 随机获取下一个位置（排除当前位置，考虑吸引）
   function getRandomPosition(exclude?: number): number {
+    // 如果有吸引位置，有概率留在吸引位置
+    if (attractedPosition !== null && pawPosition === attractedPosition) {
+      // 根据性格决定抵抗跑走的概率
+      let resistChance = TUG_CONFIG.attractResistChance
+      if (personality === 'stubborn') resistChance *= 0.5  // 固执猫更容易跑
+      if (personality === 'playful') resistChance *= 0.3   // 调皮猫更容易跑
+
+      if (Math.random() < resistChance) {
+        return pawPosition  // 留在原地
+      }
+    }
+
     let pos: number
     do {
       pos = Math.floor(Math.random() * itemCount)
@@ -307,28 +318,26 @@ export function useTugOfWar(itemCount: number, _targetPosition?: number): TugOfW
 
   // 调度下一次移动
   function scheduleNextMove() {
-    if (!isRunning || isAttracted) return
+    if (!isRunning || isFrozen) return
 
-    // 决胜期移动概率降低
-    if (isLockdown && Math.random() < 0.6) {
-      // 60% 概率不移动
-      const delay = 500 + Math.random() * 500
-      moveTimer = setTimeout(scheduleNextMove, delay)
-      return
-    }
+    // 获取移动间隔（决胜期加速）
+    const [minInterval, maxInterval] = isLockdown
+      ? TUG_CONFIG.lockdownMoveInterval
+      : TUG_CONFIG.moveInterval
 
-    const [minInterval, maxInterval] = TUG_CONFIG.moveInterval
     const delay = minInterval + Math.random() * (maxInterval - minInterval)
 
     moveTimer = setTimeout(() => {
-      if (!isRunning || isAttracted) return
+      if (!isRunning || isFrozen) return
 
       // 开始蓄力
       isCharging = true
       notifyChange()
 
+      const chargeTime = isLockdown ? TUG_CONFIG.lockdownChargeTime : TUG_CONFIG.chargeTime
+
       chargeTimer = setTimeout(() => {
-        if (!isRunning || isAttracted) {
+        if (!isRunning || isFrozen) {
           isCharging = false
           notifyChange()
           return
@@ -341,25 +350,27 @@ export function useTugOfWar(itemCount: number, _targetPosition?: number): TugOfW
 
         // 调度下一次
         scheduleNextMove()
-      }, TUG_CONFIG.chargeTime)
+      }, chargeTime)
     }, delay)
   }
 
   // 吸引爪子到指定位置
   function attractPaw(position: number) {
-    if (!isRunning) return
+    if (!isRunning || isFrozen) return
 
     // 检查点击冷却
     const now = Date.now()
     if (now - lastClickTime < TUG_CONFIG.clickCooldown) return
     lastClickTime = now
 
-    // 清除当前的移动和蓄力
-    if (moveTimer) clearTimeout(moveTimer)
-    if (chargeTimer) clearTimeout(chargeTimer)
-    if (attractTimer) clearTimeout(attractTimer)
+    // 清除当前的蓄力
+    if (chargeTimer) {
+      clearTimeout(chargeTimer)
+      isCharging = false
+    }
 
-    isCharging = false
+    // 记录吸引位置
+    attractedPosition = position
 
     // 调皮猫：30%概率跑到其他位置
     if (personality === 'playful' && Math.random() < 0.3) {
@@ -368,25 +379,7 @@ export function useTugOfWar(itemCount: number, _targetPosition?: number): TugOfW
       pawPosition = position
     }
 
-    isAttracted = true
     notifyChange()
-
-    // 计算吸引持续时间（边际递减）
-    const count = attractCounts[position]
-    attractCounts[position]++
-
-    let duration = TUG_CONFIG.attractDecay[Math.min(count, TUG_CONFIG.attractDecay.length - 1)]
-
-    // 固执猫：吸引时间减半
-    if (personality === 'stubborn') {
-      duration = duration / 2
-    }
-
-    // 吸引效果结束后恢复自主移动
-    attractTimer = setTimeout(() => {
-      isAttracted = false
-      scheduleNextMove()
-    }, duration)
   }
 
   // 开始拉扯
@@ -398,8 +391,8 @@ export function useTugOfWar(itemCount: number, _targetPosition?: number): TugOfW
     pawPosition = Math.floor(Math.random() * itemCount)
     isCharging = false
     isLockdown = false
-    isAttracted = false
-    attractCounts.fill(0)
+    isFrozen = false
+    attractedPosition = null
 
     notifyChange()
 
@@ -410,6 +403,20 @@ export function useTugOfWar(itemCount: number, _targetPosition?: number): TugOfW
       // 检查是否进入决胜期
       if (!isLockdown && timeRemaining <= TUG_CONFIG.lockdownTime) {
         isLockdown = true
+        // 决胜期开始时立即加速移动
+        if (moveTimer) clearTimeout(moveTimer)
+        if (chargeTimer) clearTimeout(chargeTimer)
+        isCharging = false
+        scheduleNextMove()
+      }
+
+      // 检查是否进入定格期
+      if (!isFrozen && timeRemaining <= TUG_CONFIG.freezeTime) {
+        isFrozen = true
+        // 停止移动
+        if (moveTimer) clearTimeout(moveTimer)
+        if (chargeTimer) clearTimeout(chargeTimer)
+        isCharging = false
       }
 
       notifyChange()
@@ -436,10 +443,6 @@ export function useTugOfWar(itemCount: number, _targetPosition?: number): TugOfW
       clearTimeout(moveTimer)
       moveTimer = null
     }
-    if (attractTimer) {
-      clearTimeout(attractTimer)
-      attractTimer = null
-    }
     if (chargeTimer) {
       clearTimeout(chargeTimer)
       chargeTimer = null
@@ -454,10 +457,10 @@ export function useTugOfWar(itemCount: number, _targetPosition?: number): TugOfW
     pawPosition = 0
     isCharging = false
     isLockdown = false
+    isFrozen = false
     timeRemaining = TUG_CONFIG.totalTime
     personality = 'normal'
-    isAttracted = false
-    attractCounts.fill(0)
+    attractedPosition = null
   }
 
   return {
