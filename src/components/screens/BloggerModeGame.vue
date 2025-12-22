@@ -7,15 +7,13 @@ import SpeechBubble from '../ui/SpeechBubble.vue'
 import { useGameStore } from '@/stores/gameStore'
 import { useScoreStore } from '@/stores/scoreStore'
 import { useHistoryStore } from '@/stores/historyStore'
-import { useCatBehavior } from '@/composables/useCatBehavior'
+import { useTugOfWar, type TugOfWarState } from '@/composables/useCatBehavior'
 import { useAudio } from '@/composables/useAudio'
 import { getRandomItems } from '@/data/items'
-import type { CatState } from '@/types/game'
 
 const gameStore = useGameStore()
 const scoreStore = useScoreStore()
 const historyStore = useHistoryStore()
-const catBehavior = useCatBehavior()
 const { playZhenbang } = useAudio()
 
 const speechText = ref('')
@@ -40,11 +38,16 @@ const slotWidth = computed(() => {
   return 80 + GAP    // 桌面端: 80px + 16px gap
 })
 
-// 暗示阶段相关
+// 拉扯阶段相关
+const tugOfWarController = ref<ReturnType<typeof useTugOfWar> | null>(null)
+const tugState = ref<TugOfWarState | null>(null)
+const isTugOfWar = computed(() => gameStore.state === 'tug-of-war')
+const catLookingUp = ref(false)
+
+// 旧的暗示阶段（保留兼容）
 const hintCounts = ref<number[]>([])
 const hintTimeLeft = ref(3)
 const isHinting = computed(() => gameStore.state === 'hinting')
-const catLookingUp = ref(false)
 
 // 点击动画状态
 const clickAnimations = reactive<{ [key: number]: { bounce: boolean, floats: number[] } }>({})
@@ -85,10 +88,14 @@ function initRound() {
   slotPositions.value = items.map((_, i) => i)
   swappingSlots.value = null
 
-  // 重置暗示相关状态
+  // 重置拉扯相关状态
+  tugOfWarController.value = null
+  tugState.value = null
+  catLookingUp.value = false
+
+  // 重置暗示相关状态（旧）
   hintCounts.value = Array(items.length).fill(0)
   hintTimeLeft.value = 3
-  catLookingUp.value = false
 
   // 初始化点击动画状态
   items.forEach((_, i) => {
@@ -168,27 +175,137 @@ async function startShuffleAndHint() {
 
   await delay(300)
 
-  // 进入暗示阶段
-  await startHintPhase()
+  // 进入拉扯阶段
+  startTugOfWar()
 }
 
-async function startHintPhase() {
-  gameStore.setState('hinting')
-  hintCounts.value = Array(gameStore.items.length).fill(0)
+// 开始拉扯阶段
+function startTugOfWar() {
+  gameStore.setState('tug-of-war')
   catEmoji.value = '🐱'
   catThought.value = '喵?'
+  bloggerEmoji.value = '👩'
 
-  // 3秒倒计时
-  for (let i = 3; i > 0; i--) {
-    hintTimeLeft.value = i
-    await delay(1000)
-  }
+  // 创建拉扯控制器
+  const controller = useTugOfWar(gameStore.items.length, gameStore.targetPosition)
+  tugOfWarController.value = controller
 
-  // 进入小猫选择阶段
-  await startCatSelection()
+  // 开始拉扯
+  controller.start((state: TugOfWarState) => {
+    tugState.value = state
+    catPawPosition.value = state.pawPosition
+
+    // 更新小猫和博主表情
+    updateExpressionsForTugState(state)
+
+    // 时间到，显示结果
+    if (state.timeRemaining <= 0) {
+      endTugOfWar(state.pawPosition)
+    }
+  })
 }
 
-// 处理暗示点击
+// 根据拉扯状态更新表情
+function updateExpressionsForTugState(state: TugOfWarState) {
+  const isOnTarget = state.pawPosition === gameStore.targetPosition
+
+  if (state.isCharging) {
+    // 爪子要跑了
+    catEmoji.value = '😼'
+    catThought.value = '嘿嘿~'
+    bloggerEmoji.value = '😰'  // 博主紧张
+  } else if (isOnTarget) {
+    // 爪子在正确物品上
+    catEmoji.value = '🐱'
+    catThought.value = '这个?'
+    bloggerEmoji.value = '😊'  // 博主开心
+  } else {
+    // 爪子在错误物品上
+    catEmoji.value = '🐱'
+    catThought.value = '这个?'
+    bloggerEmoji.value = '😟'  // 博主担心
+  }
+
+  // 决胜期特殊表情
+  if (state.isLockdown) {
+    if (isOnTarget) {
+      bloggerEmoji.value = '😊'
+    } else {
+      bloggerEmoji.value = '😰'
+    }
+  }
+}
+
+// 结束拉扯阶段
+async function endTugOfWar(finalPosition: number) {
+  const isCorrect = finalPosition === gameStore.targetPosition
+
+  // 停止拉扯
+  if (tugOfWarController.value) {
+    tugOfWarController.value.stop()
+  }
+
+  // 最终选择
+  gameStore.selectPosition(finalPosition)
+  catPawPosition.value = finalPosition
+
+  await delay(300)
+
+  // 显示结果
+  gameStore.setState('revealing')
+  showResult.value = true
+  resultCorrect.value = isCorrect
+
+  scoreStore.recordResult(isCorrect)
+
+  if (isCorrect) {
+    catEmoji.value = '😺'
+    catThought.value = '喵~'
+    bloggerEmoji.value = '😄'  // 博主兴奋
+    speechText.value = '真棒!'
+    showSpeech.value = true
+    playZhenbang()
+  } else {
+    catEmoji.value = '😿'
+    catThought.value = '喵...?'
+    bloggerEmoji.value = '😞'  // 博主失望
+  }
+
+  // 2秒后下一回合
+  setTimeout(() => {
+    // 记录到历史
+    if (gameStore.currentRound >= gameStore.maxRounds) {
+      historyStore.recordGameResult(
+        'blogger',
+        scoreStore.fishCount,
+        scoreStore.maxCombo,
+        scoreStore.totalCorrect,
+        scoreStore.totalRounds
+      )
+    }
+
+    gameStore.nextRound()
+    if (gameStore.screen === 'game') {
+      initRound()
+    }
+  }, 2500)
+}
+
+// 处理拉扯点击
+function handleTugClick(displayPos: number) {
+  if (!isTugOfWar.value || !tugOfWarController.value) return
+
+  // 触发点击动画
+  triggerClickAnimation(displayPos)
+
+  // 吸引爪子
+  tugOfWarController.value.attractPaw(displayPos)
+
+  // 小猫反应
+  triggerCatReaction()
+}
+
+// 处理暗示点击（旧）
 function handleHintClick(displayPos: number) {
   if (!isHinting.value) return
 
@@ -236,89 +353,6 @@ function triggerCatReaction() {
     catEmoji.value = '🐱'
     catThought.value = '喵?'
   }, 400)
-}
-
-async function startCatSelection() {
-  gameStore.setState('cat-selecting')
-  catThought.value = ''
-
-  // 生成小猫行为，传入暗示数据
-  const decision = catBehavior.generateBehavior(
-    gameStore.targetPosition,
-    gameStore.items.length,
-    gameStore.currentRound,
-    hintCounts.value  // 传入暗示数据
-  )
-
-  // 执行小猫行为
-  await catBehavior.executeBehavior(decision, handleCatStateChange)
-
-  // 小猫最终选择
-  gameStore.selectPosition(decision.finalChoice)
-  catPawPosition.value = decision.finalChoice
-
-  await delay(500)
-
-  // 显示结果
-  gameStore.setState('revealing')
-  showResult.value = true
-  resultCorrect.value = decision.isCorrect
-
-  scoreStore.recordResult(decision.isCorrect)
-
-  if (decision.isCorrect) {
-    catEmoji.value = '😺'
-    catThought.value = '喵~'
-    bloggerEmoji.value = '😄'  // 博主兴奋
-    speechText.value = '真棒!'
-    showSpeech.value = true
-    playZhenbang()
-  } else {
-    catEmoji.value = '😿'
-    catThought.value = '喵...?'
-    bloggerEmoji.value = '😞'  // 博主失望
-  }
-
-  // 2秒后下一回合
-  setTimeout(() => {
-    // 记录到历史
-    if (gameStore.currentRound >= gameStore.maxRounds) {
-      historyStore.recordGameResult(
-        'blogger',
-        scoreStore.fishCount,
-        scoreStore.maxCombo,
-        scoreStore.totalCorrect,
-        scoreStore.totalRounds
-      )
-    }
-
-    gameStore.nextRound()
-    if (gameStore.screen === 'game') {
-      initRound()
-    }
-  }, 2500)
-}
-
-function handleCatStateChange(state: CatState, position: number | null) {
-  catPawPosition.value = position
-
-  switch (state) {
-    case 'thinking':
-      catEmoji.value = '🤔'
-      catThought.value = '嗯...'
-      bloggerEmoji.value = '😟'  // 博主担心
-      break
-    case 'hesitating':
-      catEmoji.value = '😼'
-      catThought.value = '这个...?'
-      bloggerEmoji.value = '😰'  // 博主更紧张
-      break
-    case 'reaching':
-      catEmoji.value = '😸'
-      catThought.value = '就是这个!'
-      bloggerEmoji.value = '🙂'  // 博主期待
-      break
-  }
 }
 
 function handleExit() {
@@ -369,19 +403,22 @@ function getClickCount(displayPos: number): number {
               'is-swapping': isSwapping(currentDisplayPos),
               'is-selectable': gameStore.state === 'selecting-target',
               'is-hintable': isHinting,
+              'is-tug-of-war': isTugOfWar,
               'is-bouncing': clickAnimations[currentDisplayPos]?.bounce,
               'is-selected': catPawPosition === currentDisplayPos,
+              'is-paw-here': isTugOfWar && catPawPosition === currentDisplayPos,
+              'is-lockdown': isTugOfWar && tugState?.isLockdown,
               'is-revealed': isRevealing,
               'is-target': isRevealing && gameStore.targetPosition === currentDisplayPos,
               'is-wrong': isRevealing && catPawPosition === currentDisplayPos && gameStore.targetPosition !== currentDisplayPos
             }"
-            @click="gameStore.state === 'selecting-target' ? selectTarget(originalIndex) : handleHintClick(currentDisplayPos)"
+            @click="gameStore.state === 'selecting-target' ? selectTarget(originalIndex) : (isTugOfWar ? handleTugClick(currentDisplayPos) : handleHintClick(currentDisplayPos))"
           >
             <div class="item-content">
               <span class="item-emoji">{{ item.emoji }}</span>
             </div>
 
-            <!-- 点击计数气泡 -->
+            <!-- 点击计数气泡（旧暗示阶段） -->
             <div v-if="isHinting && getClickCount(currentDisplayPos) > 0" class="click-bubble">
               {{ getClickCount(currentDisplayPos) }}
             </div>
@@ -398,7 +435,12 @@ function getClickCount(displayPos: number): number {
             <!-- 波纹效果 -->
             <div v-if="clickAnimations[currentDisplayPos]?.bounce" class="ripple" />
 
-            <div v-if="catPawPosition === currentDisplayPos" class="selection-indicator">
+            <!-- 猫爪 -->
+            <div
+              v-if="catPawPosition === currentDisplayPos"
+              class="selection-indicator"
+              :class="{ 'is-charging': tugState?.isCharging }"
+            >
               <PixelSprite emoji="🐾" :size="36" alt="猫爪" />
             </div>
           </div>
@@ -411,6 +453,15 @@ function getClickCount(displayPos: number): number {
           </template>
           <template v-else-if="gameStore.state === 'shuffling'">
             <span>注意看物品的移动!</span>
+          </template>
+          <template v-else-if="gameStore.state === 'tug-of-war' && tugState">
+            <span class="tug-countdown" :class="{ 'is-lockdown': tugState.isLockdown }">
+              <span v-if="tugState.isLockdown">决胜时刻！</span>
+              <span v-else>点击物品吸引小猫！</span>
+              <span class="countdown" :class="{ 'is-lockdown': tugState.isLockdown }">
+                {{ Math.ceil(tugState.timeRemaining) }}
+              </span>
+            </span>
           </template>
           <template v-else-if="gameStore.state === 'hinting'">
             <span class="hint-countdown">
@@ -438,7 +489,7 @@ function getClickCount(displayPos: number): number {
 
       <!-- 小猫区域 -->
       <div class="cat-area">
-        <div class="cat-sprite" :class="{ 'is-thinking': catBehavior.isAnimating.value, 'is-looking-up': catLookingUp }">
+        <div class="cat-sprite" :class="{ 'is-thinking': isTugOfWar, 'is-looking-up': catLookingUp }">
           <PixelSprite :emoji="catEmoji" :size="96" alt="小猫" />
         </div>
         <div v-if="catThought" class="cat-thought">
@@ -555,6 +606,36 @@ function getClickCount(displayPos: number): number {
 
 .item-slot-wrapper.is-hintable:active {
   transform: translateX(var(--slot-offset, 0)) scale(0.95);
+}
+
+/* 拉扯阶段样式 */
+.item-slot-wrapper.is-tug-of-war {
+  cursor: pointer;
+  border-color: var(--warning);
+  transition: transform 0.3s ease-out, box-shadow 0.3s, border-color 0.3s;
+}
+
+.item-slot-wrapper.is-tug-of-war:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 12px rgba(255, 107, 107, 0.5);
+}
+
+.item-slot-wrapper.is-tug-of-war:active {
+  transform: translateX(var(--slot-offset, 0)) scale(0.95);
+}
+
+.item-slot-wrapper.is-paw-here {
+  border-color: var(--success);
+  box-shadow: 0 0 16px rgba(76, 175, 80, 0.6);
+}
+
+.item-slot-wrapper.is-lockdown {
+  animation: lockdown-pulse 0.5s ease-in-out infinite;
+}
+
+@keyframes lockdown-pulse {
+  0%, 100% { box-shadow: 0 0 8px rgba(255, 107, 107, 0.4); }
+  50% { box-shadow: 0 0 16px rgba(255, 107, 107, 0.8); }
 }
 
 /* 点击弹跳动画 */
@@ -685,6 +766,18 @@ function getClickCount(displayPos: number): number {
   transform: translateX(-50%);
   font-size: 20px;
   animation: paw-bounce 0.5s ease-out;
+  transition: transform 0.2s ease-out;
+}
+
+/* 爪子蓄力抖动（小猫准备跑走） */
+.selection-indicator.is-charging {
+  animation: paw-shake 0.15s ease-in-out infinite;
+}
+
+@keyframes paw-shake {
+  0%, 100% { transform: translateX(-50%) rotate(0deg); }
+  25% { transform: translateX(-50%) rotate(-8deg) translateX(-2px); }
+  75% { transform: translateX(-50%) rotate(8deg) translateX(2px); }
 }
 
 @keyframes paw-bounce {
@@ -709,6 +802,25 @@ function getClickCount(displayPos: number): number {
   font-weight: bold;
 }
 
+/* 拉扯倒计时 */
+.tug-countdown {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--warning);
+  font-weight: bold;
+}
+
+.tug-countdown.is-lockdown {
+  color: var(--accent);
+  animation: lockdown-text 0.3s ease-in-out infinite;
+}
+
+@keyframes lockdown-text {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
 .countdown {
   display: inline-flex;
   align-items: center;
@@ -720,6 +832,16 @@ function getClickCount(displayPos: number): number {
   border-radius: 50%;
   font-size: 16px;
   animation: countdown-pulse 1s ease-in-out infinite;
+}
+
+.countdown.is-lockdown {
+  background: var(--accent);
+  animation: lockdown-countdown 0.3s ease-in-out infinite;
+}
+
+@keyframes lockdown-countdown {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.2); }
 }
 
 @keyframes countdown-pulse {
